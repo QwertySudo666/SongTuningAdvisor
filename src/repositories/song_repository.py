@@ -1,7 +1,6 @@
 import math
 from typing import Any
 
-from certifi import where
 from sqlmodel import Session
 
 from models.song import Song
@@ -136,6 +135,6 @@ class SongRepository:
 
         if pagination_params.page is not None:
             clauses.append("OFFSET :offset")
-            params["offset"] = pagination_params.page
+            params["offset"] = pagination_params.page * pagination_params.size
 
         return " ".join(clauses), params

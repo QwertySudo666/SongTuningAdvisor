@@ -96,34 +96,33 @@ Field notes:
 1. **Artist handling is broken.** `SongService.add_song` sets `artist_id=song.artist`
    (a name, not an ID — the code even has a `#something wrong here` comment), and
    `SongResponse.artist` maps back to `artist_id`. `Artist` is never resolved/created.
-2. **Pagination offset bug.** `SongRepository.build_pagination` uses `OFFSET :offset`
-   with `offset = page` instead of `(page - 1) * size` (and `page` is 0-based).
-3. **Stray import.** `repositories/song_repository.py` has `from certifi import where`
-   (unused/incorrect).
-4. **No authentication.** Identity is a `user_id`/`creator_id` query/body param;
+   Related: `SongFilters.artist` is accepted but not applied in `build_where_clause`
+   (documented by an `xfail` unit test).
+2. **No authentication.** Identity is a `user_id`/`creator_id` query/body param;
    the frontend hardcodes `DEFAULT_CREATOR_ID = "00000000-0000-4000-8000-000000000001"`.
    `User` has no email/password, and `authApi` has no backend counterpart.
-5. **Users router not wired.** `api/users.py` is a stub and not included in `main.py`.
-6. **No delete flows / edit UI.** PATCH endpoints now exist for songs and tunings, but
+3. **Users router not wired.** `api/users.py` is a stub and not included in `main.py`.
+4. **No delete flows / edit UI.** PATCH endpoints exist for songs and tunings, but
    there are no delete endpoints and no page exposes the edit modals yet.
-7. **Recommendations are fake.** `SetupsPage` hardcodes notes/strings/sets/guitars and
+5. **Recommendations are fake.** `SetupsPage` hardcodes notes/strings/sets/guitars and
    ignores `selectedTuning` when rendering `RecommendedSetup`.
-8. **Trailing-slash mismatch.** Frontend calls `/tunings` while backend routes are
+6. **Trailing-slash mismatch.** Frontend calls `/tunings` while backend routes are
    `/tunings/`; FastAPI may 307-redirect, which can break POST/CORS in some clients.
-9. **Debug leftovers.** `console.log("P: " + payload)` in `tuningsApi.js`.
-10. **Config is hardcoded.** DB URL is inline in `repositories/db_config.py` (no `.env`
-    loading); CORS has a placeholder production origin.
-11. **Deployment is placeholder.** `Dockerfile` runs `top`; docker-compose has no
-    persistent volume (commented out).
-12. **No tests** in either repo; no backend formatter/linter config.
-13. **README drift.** The file tree at the top of `README.md` mentions `auth.py`,
+7. **Debug leftovers.** `console.log("!@# ...")` remains in `songsApi.js`.
+8. **Config is hardcoded.** DB URL is inline in `repositories/db_config.py` (no `.env`
+   loading); CORS has a placeholder production origin.
+9. **Deployment is placeholder.** `Dockerfile` runs `top`; docker-compose has no
+   persistent volume (commented out).
+10. **No integration/API tests yet.** The unit suite covers schemas, services, and query
+    builders; DB access and HTTP routes are still untested. No backend linter/formatter.
+11. **README drift.** The file tree at the top of `README.md` mentions `auth.py`,
     `deps.py`, `core/config.py` that don't exist; actual layout differs.
 
 ## Next steps (suggested order)
 
 1. **Documentation baseline** — this file + `AGENTS.md` in each repo (see below).
-2. **Correctness fixes** — artist resolution (#1), pagination (#2), stray import (#3),
-   trailing slash (#8), remove debug log (#9).
+2. **Correctness fixes** — ✅ pagination offset and stray import; remaining: artist
+   resolution + artist search filter, trailing slash (#6), debug log (#7).
 3. **Update flows** — ✅ backend `PATCH /songs/{id}` + `PATCH /tunings/{id}` with
    ownership checks and API clients. Remaining: expose edit UI (component/page) and
    add delete flows.
@@ -132,8 +131,25 @@ Field notes:
    `SetupsPage`.
 5. **Auth** — registration/login, JWT, `get_current_user` dependency; remove
    query-param identity and hardcoded creator IDs.
-6. **Quality** — tests (repositories/services, API integration), lint/format, config
-   via env vars, real Dockerfile.
+6. **Quality** — ✅ unit test suite + pytest/coverage config; next: integration/API
+   tests (TestClient + real Postgres or testcontainers), lint/format, env config,
+   real Dockerfile.
+
+## Testing
+
+Unit tests live in `tests/unit` and mock the session/repositories, so they need no
+Postgres. Configuration lives in `pyproject.toml` (`pythonpath = ["src"]`,
+`--strict-markers`, importlib mode).
+
+```bash
+cd /home/darkbrother/PycharmProjects/PythonProject
+uv run pytest                                        # run the suite
+uv run pytest --cov=src --cov-report=term-missing    # with coverage
+```
+
+Current status: **75 passed, 1 xfailed** (the xfail documents the unimplemented
+`artist` filter). Schemas, services, and SQL query builders are covered; repository
+DB methods and HTTP routes are left for integration tests.
 
 ## How to run (current state)
 

@@ -1,4 +1,4 @@
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 from seed.constants import TEST_USER_ID_1, E_STANDARD_TUNING_ID
 
@@ -18,5 +18,4 @@ class SongResponse(SongBase):
     id: str
     # user_id: int add later
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
