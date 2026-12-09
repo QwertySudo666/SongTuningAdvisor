@@ -3,6 +3,7 @@ from sqlmodel import SQLModel, Field
 
 
 class UserTuningStat(SQLModel, table=True):
+    __tablename__ = "user_tuning_stats"
     __table_args__ = (
         UniqueConstraint("user_id", "tuning_id", name="uq_user_tuning"),
     )

@@ -1,0 +1,38 @@
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+from errors.forbidden_error import ForbiddenError
+from errors.not_found_error import NotFoundError
+from errors.tuning_already_exists_error import TuningAlreadyExistsError
+
+
+def register_integrity_handlers(app: FastAPI) -> None:
+    @app.exception_handler(TuningAlreadyExistsError)
+    async def sqlalchemy_integrity_handler(request: Request, exc: TuningAlreadyExistsError):
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": "CONFLICT",
+                "detail": exc.detail,
+            },
+        )
+
+    @app.exception_handler(NotFoundError)
+    async def not_found_handler(request: Request, exc: NotFoundError):
+        return JSONResponse(
+            status_code=404,
+            content={
+                "error": "NOT_FOUND",
+                "detail": exc.detail,
+            },
+        )
+
+    @app.exception_handler(ForbiddenError)
+    async def forbidden_handler(request: Request, exc: ForbiddenError):
+        return JSONResponse(
+            status_code=403,
+            content={
+                "error": "FORBIDDEN",
+                "detail": exc.detail,
+            },
+        )
