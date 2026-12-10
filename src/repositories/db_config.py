@@ -4,15 +4,11 @@ from fastapi import Depends
 from sqlalchemy import create_engine
 from sqlmodel import Session, SQLModel
 
-# sqlite_file_name = "database.db"
-# connection_url example: https://docs.sqlalchemy.org/en/21/dialects/postgresql.html#psycopg
-# connection_url = f"postgresql+psycopg://user:password@host:port/dbname[?key=value&key=value...]"
-connection_url = f"postgresql+psycopg://user:password@127.0.0.1:5432/test"
+from core.config import settings
 
-engine = create_engine(connection_url)
+engine = create_engine(settings.database_url)
 
 
-# session config
 def get_session():
     with Session(engine) as session:
         yield session

@@ -1,11 +1,9 @@
 from pydantic import BaseModel, Field
 
 from schemas.note import Note
-from seed.constants import TEST_USER_ID_1
 
 
 class TuningBase(BaseModel):
-    creator_id: str = Field(..., min_length=36, max_length=36, examples=[TEST_USER_ID_1])
     name: str = Field(..., min_length=1, max_length=200, examples=["E Standard"])
     notes: list[Note] = Field(
         ...,
@@ -29,4 +27,5 @@ class TuningCreate(TuningBase):
 
 
 class TuningResponse(TuningBase):
-    id: str = Field(..., min_length=36)
+    id: str = Field(..., min_length=36, max_length=36)
+    creator_id: str = Field(..., min_length=36, max_length=36)

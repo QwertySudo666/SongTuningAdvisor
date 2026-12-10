@@ -1,14 +1,14 @@
 from fastapi import FastAPI
 from starlette.middleware.cors import CORSMiddleware
 
-from api import songs
-from api import tunings
-from errors.register_integrity_handlers import register_integrity_handlers
+from api import auth, songs, tunings
+from errors.handlers import register_error_handlers
 
 app = FastAPI()
 
-register_integrity_handlers(app)
+register_error_handlers(app)
 
+app.include_router(auth.router)
 app.include_router(songs.router)
 app.include_router(tunings.router)
 

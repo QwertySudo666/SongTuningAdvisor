@@ -34,13 +34,13 @@ class SongService:
         self.session = session
         self.song_repository = song_repository
 
-    def add_song(self, song: SongCreate):
+    def add_song(self, song: SongCreate, creator_id: str):
         with self.session.begin():
             db_song = Song(
                 id=uuid.uuid7().__str__(),
                 artist_id=song.artist, #something wrong here
                 tuning_id=song.tuning_id,
-                creator_id=song.creator_id,
+                creator_id=creator_id,
                 title=song.title
             )
             self.song_repository.add_song(db_song, self.session)

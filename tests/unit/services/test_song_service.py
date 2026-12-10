@@ -87,8 +87,8 @@ def test_add_song_persists_mapped_fields(song_service, song_repository, monkeypa
             artist="Metallica",
             title="One",
             tuning_id=TUNING_ID,
-            creator_id=USER_ID,
-        )
+        ),
+        creator_id=USER_ID,
     )
 
     assert result == str(generated)

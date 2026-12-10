@@ -11,8 +11,11 @@ from sqlmodel import Session
 
 from models.song import Song
 from models.tuning import Tuning
+from models.user import User
 from repositories.song_repository import SongRepository
 from repositories.tuning_repository import TuningRepository
+from repositories.user_repository import UserRepository
+from services.auth_service import AuthService
 from services.song_service import SongService
 from services.tuning_service import TuningService
 
@@ -58,6 +61,16 @@ def tuning_service(session: MagicMock, tuning_repository: MagicMock) -> TuningSe
 
 
 @pytest.fixture
+def user_repository() -> MagicMock:
+    return MagicMock(spec=UserRepository)
+
+
+@pytest.fixture
+def auth_service(session: MagicMock, user_repository: MagicMock) -> AuthService:
+    return AuthService(session=session, user_repository=user_repository)
+
+
+@pytest.fixture
 def make_song():
     """Factory for in-memory ``Song`` rows with sensible defaults."""
 
@@ -88,5 +101,23 @@ def make_tuning():
         }
         values.update(overrides)
         return Tuning(**values)
+
+    return factory
+
+
+@pytest.fixture
+def make_user():
+    """Factory for in-memory ``User`` rows with sensible defaults."""
+
+    def factory(**overrides) -> User:
+        values = {
+            "id": USER_ID,
+            "email": "alex@example.com",
+            "hashed_password": "not-a-real-hash",
+            "name": "Alex",
+            "is_active": True,
+        }
+        values.update(overrides)
+        return User(**values)
 
     return factory

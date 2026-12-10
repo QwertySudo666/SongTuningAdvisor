@@ -1,41 +1,42 @@
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 
-from schemas.tuning import TuningBase, TuningCreate, TuningResponse
+from api.deps import CurrentUser
+from schemas.tuning import TuningCreate, TuningResponse
 from schemas.tuning_update import TuningUpdate
-from services import tuning_service
 from services.tuning_service import TuningService
 
 router = APIRouter()
 
 
-@router.post("/tunings/", tags=["tunings"])
+@router.post("/tunings", tags=["tunings"])
 def add_tuning(
-        tuning: TuningCreate,
-        tuning_service: Annotated[TuningService, Depends(TuningService)],
+    tuning: TuningCreate,
+    current_user: CurrentUser,
+    tuning_service: Annotated[TuningService, Depends(TuningService)],
 ):
-    return tuning_service.add_tuning(tuning)
+    return tuning_service.add_tuning(tuning, creator_id=current_user.id)
 
 
 @router.patch("/tunings/{tuning_id}", tags=["tunings"])
 def update_tuning(
-        tuning_id: str,
-        tuning_update: TuningUpdate,
-        user_id: Annotated[str, Query()],
-        tuning_service: Annotated[TuningService, Depends(TuningService)],
+    tuning_id: str,
+    tuning_update: TuningUpdate,
+    current_user: CurrentUser,
+    tuning_service: Annotated[TuningService, Depends(TuningService)],
 ) -> TuningResponse:
-    return tuning_service.update_tuning(tuning_id, user_id, tuning_update)
+    return tuning_service.update_tuning(tuning_id, current_user.id, tuning_update)
 
 
-@router.get("/tunings/", tags=["tunings"])
+@router.get("/tunings", tags=["tunings"])
 def get_tunings(tuning_service: Annotated[TuningService, Depends(TuningService)]):
     return tuning_service.get_tunings()
 
 
 @router.get("/tunings/stats", tags=["tunings"])
 def get_stats(
-        tuning_service: Annotated[TuningService, Depends(TuningService)],
-        user_id: Annotated[str, Query()],
+    current_user: CurrentUser,
+    tuning_service: Annotated[TuningService, Depends(TuningService)],
 ):
-    return tuning_service.get_stats(user_id)
+    return tuning_service.get_stats(current_user.id)

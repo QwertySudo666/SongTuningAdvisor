@@ -96,12 +96,14 @@ def test_add_tuning_persists_and_returns_response(
     monkeypatch.setattr("services.tuning_service.uuid.uuid7", lambda: generated)
 
     response = tuning_service.add_tuning(
-        TuningCreate(creator_id=USER_ID, name="Standard E", notes=VALID_NOTES)
+        TuningCreate(name="Standard E", notes=VALID_NOTES),
+        creator_id=USER_ID,
     )
 
     assert response.id == str(generated)
     saved = tuning_repository.save.call_args.args[0]
     assert isinstance(saved, Tuning)
+    assert saved.creator_id == USER_ID
     assert saved.name == "Standard E"
     assert saved.notes == [note.model_dump(mode="json") for note in VALID_NOTES]
 
@@ -115,7 +117,8 @@ def test_add_tuning_duplicate_name_raises_conflict(
 
     with pytest.raises(TuningAlreadyExistsError):
         tuning_service.add_tuning(
-            TuningCreate(creator_id=USER_ID, name="Standard E", notes=VALID_NOTES)
+            TuningCreate(name="Standard E", notes=VALID_NOTES),
+            creator_id=USER_ID,
         )
 
 

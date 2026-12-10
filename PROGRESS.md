@@ -3,7 +3,7 @@
 Living status document for the project. Update it when a feature moves between
 states, when a known issue is fixed or discovered, or when the roadmap changes.
 
-**Last updated:** 2026-12-09
+**Last updated:** 2026-12-10
 
 ## Where things live
 
@@ -26,13 +26,14 @@ both (API contract, recommendation output shape) must be made in both.
 
 | # | Feature (from README) | Backend | Frontend | Status | Notes |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Create a song | `POST /songs/` | `CreateSongModal` / `AddSongModal` | 🟡 | Create works, but artist is stored incorrectly (see Known issues) |
-| 2 | Add song from public catalog to personal library | `POST /library/songs/{song_id}?user_id=` | `AddSongModal` | 🟡 | `on_conflict_do_nothing` exists; identity is a hardcoded/user query param |
-| 3 | Update a song | `PATCH /songs/{song_id}?user_id=` | `updateSong()` client | 🟡 | Backend + API client done; no song edit UI yet |
-| 4 | Create an instrument tuning | `POST /tunings/` | `createTuning()` | ✅ | Notes are validated as `list[Note]`, 4–9 strings |
-| 5 | Update user-created tunings | `PATCH /tunings/{tuning_id}?user_id=` | `EditTuningModal` + `updateTuning()` | 🟡 | Backend done; modal updates when `tuning.id` is set, but no page mounts it yet |
-| 6 | Tuning statistics (`tuning → song count`) | `GET /tunings/stats?user_id=` | `TuningStats` on `SetupsPage` | ✅ | Percent is an integer; rounding may not total 100 |
+| 1 | Create a song | `POST /songs` | `CreateSongModal` / `AddSongModal` | 🟡 | Auth required; create works, but artist is stored incorrectly (see Known issues) |
+| 2 | Add song from public catalog to personal library | `POST /library/songs/{song_id}` | `AddSongModal` | ✅ | Identity comes from the bearer token; `on_conflict_do_nothing` prevents duplicates |
+| 3 | Update a song | `PATCH /songs/{song_id}` | `updateSong()` client | 🟡 | Backend + API client done; no song edit UI yet |
+| 4 | Create an instrument tuning | `POST /tunings` | `createTuning()` | ✅ | Auth required; notes validated as `list[Note]`, 4–9 strings |
+| 5 | Update user-created tunings | `PATCH /tunings/{tuning_id}` | `EditTuningModal` + `updateTuning()` | 🟡 | Backend done; modal updates when `tuning.id` is set, but no page mounts it yet |
+| 6 | Tuning statistics (`tuning → song count`) | `GET /tunings/stats` | `TuningStats` on `SetupsPage` | ✅ | Auth required; percent is an integer, rounding may not total 100 |
 | 7 | Tuning recommendations | — | `RecommendedSetup` (hardcoded) | ⬜ | No recommendation engine or endpoint; mock data only |
+| 8 | Authentication (accounts) | `/auth/*` | `LoginPage` + `AuthProvider` | ✅ | Email/password, Argon2 hashes, short-lived JWT (30 min locally, configurable) |
 
 ## Architecture snapshot
 
@@ -41,21 +42,28 @@ both (API contract, recommendation output shape) must be made in both.
 Layered flow: `api/` (routers) → `services/` (business logic) → `repositories/`
 (DB access) → `models/` (tables) + `schemas/` (Pydantic I/O).
 
-- `main.py` — app factory; registers `songs` and `tunings` routers and CORS.
-- `api/songs.py`, `api/tunings.py` — implemented routers.
+- `main.py` — app factory; registers `auth`, `songs`, and `tunings` routers and CORS.
+- `api/auth.py` — register/login/me endpoints.
+- `api/deps.py` — `get_current_user` / `get_current_active_user`; reads the bearer token.
+- `api/songs.py`, `api/tunings.py` — implemented routers; write endpoints require a user.
 - `api/users.py` — **stub only** (`Rick`/`Morty`), not registered in `main.py`.
+- `core/config.py` — env-driven settings (`SECRET_KEY`, JWT lifetime, DB URL).
+- `core/security.py` — Argon2 hashing + JWT encode/decode (`sub`, `exp`, `iat`).
+- `services/auth_service.py` — registration, credential checks, token issuing.
 - `services/song_service.py`, `services/tuning_service.py` — orchestration.
-- `repositories/song_repository.py`, `tuning_repository.py`, `db_config.py` — queries and session.
+- `repositories/user_repository.py`, `song_repository.py`, `tuning_repository.py`, `db_config.py` — queries and session.
 - `models/` — `User`, `Artist`, `Song`, `Tuning`, `UserSongs`, `UserTuningStat`.
-- `schemas/` — `Note`, `Tuning*`, `Song*`, `PaginationParams`, `Page`, `SongFilters`, `stats`.
-- `alembic/` — migrations (`versions/7c91992eaa31_init.py`).
-- `seed/` — dev seed users/tunings and constants used in schema examples.
-- `errors/` — integrity error handlers (`TuningAlreadyExistsError`).
+- `schemas/` — `UserRegister`/`UserResponse`/`Token`, `Note`, `Tuning*`, `Song*`, `PaginationParams`, `Page`, `SongFilters`, `stats`.
+- `alembic/` — migrations (`7c91992eaa31_init.py`, `9c2f4e7a1b30_add_auth_fields_to_users.py`).
+- `seed/` — dev seed users (with known credentials) and tunings.
+- `errors/` — exception handlers (validation/conflict/credentials/not-found/forbidden).
 
 ### Frontend (`src/`)
 
-- `App.jsx` — tab-based navigation between `MySongsPage`, `TuningsPage`, `SetupsPage`.
-- `api/` — `axiosInstance`, `songsApi`, `tuningsApi`, `authApi`, `client`.
+- `App.jsx` — auth gate: `LoginPage` when signed out, otherwise tab navigation between `MySongsPage`, `TuningsPage`, `SetupsPage`.
+- `auth/` — `AuthProvider`, `useAuth` context, token storage (`localStorage`).
+- `pages/LoginPage.jsx` — login/register form.
+- `api/` — `axiosInstance` (bearer token + 401 logout), `authApi`, `songsApi`, `tuningsApi`, `client`.
 - `components/` — `TuningStats`, `RecommendedSetup`, `TuningInfo`, modals, selectors, etc.
 - `models/` — `map*FromApi` mappers between API JSON and UI shapes.
 - `mock_data/` — mock tunings, songs, stats (still used by `SetupsPage` recommendations).
@@ -65,20 +73,26 @@ Layered flow: `api/` (routers) → `services/` (business logic) → `repositorie
 
 | Method | Path | Purpose | Status |
 | --- | --- | --- | --- |
-| `POST` | `/songs/` | Create song | ✅ |
-| `PATCH` | `/songs/{song_id}?user_id=` | Update own song (partial) | ✅ |
-| `POST` | `/songs/search` | Search/filter with pagination | 🟡 (pagination offset bug) |
-| `POST` | `/library/songs/{song_id}` | Add song to user's library | ✅ |
-| `POST` | `/tunings/` | Create tuning | ✅ |
-| `PATCH` | `/tunings/{tuning_id}?user_id=` | Update own tuning (partial) | ✅ |
-| `GET` | `/tunings/` | List all tunings | ✅ |
-| `GET` | `/tunings/stats?user_id=` | Songs-per-tuning stats | ✅ |
+| `POST` | `/auth/register` | Create an account | ✅ |
+| `POST` | `/auth/login` | OAuth2 password form (`username` = email); returns a bearer token | ✅ |
+| `GET` | `/auth/me` | Current user profile | ✅ |
+| `POST` | `/songs` | Create song (auth) | ✅ |
+| `PATCH` | `/songs/{song_id}` | Update own song (auth, partial) | ✅ |
+| `POST` | `/songs/search` | Search/filter with pagination | ✅ |
+| `POST` | `/library/songs/{song_id}` | Add song to the authenticated user's library | ✅ |
+| `POST` | `/tunings` | Create tuning (auth) | ✅ |
+| `PATCH` | `/tunings/{tuning_id}` | Update own tuning (auth, partial) | ✅ |
+| `GET` | `/tunings` | List all tunings (public) | ✅ |
+| `GET` | `/tunings/stats` | Songs-per-tuning stats for the authenticated user | ✅ |
 | `GET` | `/` | Health/hello | ✅ |
 
-Update endpoints are partial (`PATCH`): send only the fields to change, otherwise a 422
-is returned. Ownership is enforced by matching `user_id` against the record's
-`creator_id` (404 if missing, 403 if not the owner). No endpoints exist yet for:
-deleting, listing a user's library explicitly, or recommending a tuning.
+Write endpoints require `Authorization: Bearer <token>`. Identity comes from the
+token's `sub` claim, never from `user_id`/`creator_id` request fields. Ownership is
+enforced by matching the authenticated id against the record's `creator_id` (404 if
+missing, 403 if not the owner). Update endpoints are partial (`PATCH`): send only the
+fields to change, otherwise a 422 is returned. Login is form-encoded so Swagger's
+Authorize button works. No endpoints exist yet for deleting, listing the library
+explicitly, recommending a tuning, refreshing tokens, or password reset.
 
 ## Data model status
 
@@ -89,7 +103,13 @@ unused — stats are computed with raw SQL instead).
 Field notes:
 - `Song.artist_id` is a plain indexed string with **no FK to `artists`**.
 - `Tuning.notes` is JSON (`list[{name, octave}]`), low → high string order.
-- `User` only has `id` (no name/email/password yet).
+- `User` has `id`, unique `email` (stored lowercase), `hashed_password` (Argon2),
+  optional `name`, `is_active`, and optional `current_tuning_id`.
+- `User.current_tuning_id` is a plain nullable id without a FK: `users → tunings`
+  would cycle with `tunings.creator_id → users`.
+- Existing/dev users were backfilled by the migration with placeholder emails and an
+  unusable password hash; `python -m seed users` gives the two dev accounts real
+  credentials (`alex@example.com` / `sam@example.com`, password `password123`).
 
 ## Known issues / tech debt
 
@@ -98,58 +118,68 @@ Field notes:
    `SongResponse.artist` maps back to `artist_id`. `Artist` is never resolved/created.
    Related: `SongFilters.artist` is accepted but not applied in `build_where_clause`
    (documented by an `xfail` unit test).
-2. **No authentication.** Identity is a `user_id`/`creator_id` query/body param;
-   the frontend hardcodes `DEFAULT_CREATOR_ID = "00000000-0000-4000-8000-000000000001"`.
-   `User` has no email/password, and `authApi` has no backend counterpart.
-3. **Users router not wired.** `api/users.py` is a stub and not included in `main.py`.
-4. **No delete flows / edit UI.** PATCH endpoints exist for songs and tunings, but
+2. **Users router not wired.** `api/users.py` is a stub and not included in `main.py`.
+3. **No delete flows / edit UI.** PATCH endpoints exist for songs and tunings, but
    there are no delete endpoints and no page exposes the edit modals yet.
-5. **Recommendations are fake.** `SetupsPage` hardcodes notes/strings/sets/guitars and
+4. **Recommendations are fake.** `SetupsPage` hardcodes notes/strings/sets/guitars and
    ignores `selectedTuning` when rendering `RecommendedSetup`.
-6. **Trailing-slash mismatch.** Frontend calls `/tunings` while backend routes are
-   `/tunings/`; FastAPI may 307-redirect, which can break POST/CORS in some clients.
-7. **Debug leftovers.** `console.log("!@# ...")` remains in `songsApi.js`.
-8. **Config is hardcoded.** DB URL is inline in `repositories/db_config.py` (no `.env`
-   loading); CORS has a placeholder production origin.
-9. **Deployment is placeholder.** `Dockerfile` runs `top`; docker-compose has no
+5. **Deployment is placeholder.** `Dockerfile` runs `top`; docker-compose has no
    persistent volume (commented out).
-10. **No integration/API tests yet.** The unit suite covers schemas, services, and query
-    builders; DB access and HTTP routes are still untested. No backend linter/formatter.
-11. **README drift.** The file tree at the top of `README.md` mentions `auth.py`,
-    `deps.py`, `core/config.py` that don't exist; actual layout differs.
+6. **Auth hardening gaps.** Registration is open (no rate limiting or email
+   verification), there are no refresh tokens, no password reset, and issued JWTs
+   cannot be revoked before expiry; the frontend stores the access token in
+   `localStorage`. Notably, **logout is frontend-only** (the token is deleted from
+   the browser); there is no `POST /auth/logout`, so server-side revocation still
+   has to be implemented. Acceptable for the current stage, revisit before a public
+   launch.
+7. **Test/lint gaps.** Unit tests and the SQLite-backed auth API tests cover the new
+   flow, but nothing runs HTTP routes against Postgres; no backend linter/formatter is
+   configured.
+8. **CORS production origin is a placeholder.** `https://your-production-domain.com`
+   in `main.py` still needs the real deployment origin.
+9. **README drift.** The tree in `README.md` mentions `core/database.py` and a
+   `repositories/*` layout that differs from the actual code; `auth.py`, `deps.py`, and
+   `core/config.py` now exist as described.
 
 ## Next steps (suggested order)
 
 1. **Documentation baseline** — this file + `AGENTS.md` in each repo (see below).
-2. **Correctness fixes** — ✅ pagination offset and stray import; remaining: artist
-   resolution + artist search filter, trailing slash (#6), debug log (#7).
+2. **Correctness fixes** — ✅ pagination offset, trailing slash, and debug log;
+   remaining: artist resolution + artist search filter.
 3. **Update flows** — ✅ backend `PATCH /songs/{id}` + `PATCH /tunings/{id}` with
    ownership checks and API clients. Remaining: expose edit UI (component/page) and
    add delete flows.
 4. **Recommendation engine** — add `services/recommendation_service.py` + endpoint,
    implement coverage / minimal re-tuning / frequency×priority; replace mock data on
    `SetupsPage`.
-5. **Auth** — registration/login, JWT, `get_current_user` dependency; remove
-   query-param identity and hardcoded creator IDs.
-6. **Quality** — ✅ unit test suite + pytest/coverage config; next: integration/API
-   tests (TestClient + real Postgres or testcontainers), lint/format, env config,
-   real Dockerfile.
+5. **Auth** — ✅ registration/login, Argon2 hashing, JWT, `get_current_user`, and
+   removal of query-param/hardcoded identities. Follow-ups: rate limiting, email
+   verification, password reset, refresh tokens/revocation.
+6. **Quality** — ✅ unit suite + SQLite-backed auth API tests; next: Postgres
+   integration tests (TestClient + testcontainers), backend lint/format, and a real
+   Dockerfile.
 
 ## Testing
 
 Unit tests live in `tests/unit` and mock the session/repositories, so they need no
-Postgres. Configuration lives in `pyproject.toml` (`pythonpath = ["src"]`,
-`--strict-markers`, importlib mode).
+database. API tests live in `tests/integration/test_auth_api.py`: they build a
+throwaway SQLite file, override the session dependencies, and exercise
+register/login/me, 401 handling, and ownership through `TestClient`. They are marked
+`integration` but run by default because SQLite needs no external service.
+Configuration lives in `pyproject.toml` (`pythonpath = ["src"]`, `--strict-markers`,
+importlib mode).
 
 ```bash
 cd /home/darkbrother/PycharmProjects/PythonProject
 uv run pytest                                        # run the suite
+uv run pytest -m "not integration"                   # unit tests only
 uv run pytest --cov=src --cov-report=term-missing    # with coverage
 ```
 
-Current status: **75 passed, 1 xfailed** (the xfail documents the unimplemented
-`artist` filter). Schemas, services, and SQL query builders are covered; repository
-DB methods and HTTP routes are left for integration tests.
+Current status: **105 passed, 1 xfailed** (the xfail documents the unimplemented
+`artist` filter). Schemas, services, query builders, password/JWT helpers, auth
+dependencies, and the auth/ownership HTTP flow are covered. Repository methods that
+need real Postgres and the Postgres-only stats query are still untested.
 
 ## How to run (current state)
 
@@ -164,21 +194,24 @@ docker compose up -d          # postgres on localhost:5432 (user/password/test)
 
 ```bash
 cd /home/darkbrother/PycharmProjects/PythonProject
+cp .env.example .env          # then set a long random SECRET_KEY
 uv sync
 cd src
 alembic upgrade head
+python -m seed all            # dev users + tunings
 uvicorn main:app --reload     # http://127.0.0.1:8000/docs
-
-# optional dev seed
-python -m seed
 ```
+
+Dev login after seeding: `alex@example.com` / `password123` (or
+`sam@example.com` / `password123`). The seeded UUIDs are still used by the tunings
+and songs, but requests no longer send ids — log in and use the bearer token.
 
 **Frontend**
 
 ```bash
 cd /home/darkbrother/WebstormProjects/song-tuning-advisor
 npm install
-npm run dev                   # http://localhost:5173
+npm run dev                   # http://localhost:5173 (register or log in)
 ```
 
 ## Notes for AI agents

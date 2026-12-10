@@ -33,11 +33,11 @@ class TuningService:
         self.session = session
         self.tuning_repository = tuning_repository
 
-    def add_tuning(self, tuning: TuningCreate) -> TuningResponse:
+    def add_tuning(self, tuning: TuningCreate, creator_id: str) -> TuningResponse:
         notes_for_db = [note.model_dump(mode="json") for note in tuning.notes]
         db_tuning = Tuning(
             id=str(uuid.uuid7()),
-            creator_id=tuning.creator_id,
+            creator_id=creator_id,
             name=tuning.name,
             notes=notes_for_db,
         )
