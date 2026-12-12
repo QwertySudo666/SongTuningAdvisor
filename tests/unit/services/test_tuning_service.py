@@ -136,7 +136,12 @@ def test_get_tunings_maps_rows(tuning_service, tuning_repository, make_tuning):
 
 def test_get_stats_delegates_to_repository(tuning_service, tuning_repository, session):
     expected = [
-        UserTuningStatsResponse(tuning_name="Standard E", songs=3, percent=100)
+        UserTuningStatsResponse(
+            tuning_id=TUNING_ID,
+            tuning_name="Standard E",
+            songs=3,
+            percent=100,
+        )
     ]
     tuning_repository.get_user_tuning_stats.return_value = expected
 

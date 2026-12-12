@@ -26,17 +26,20 @@ class TuningRepository:
     ) -> Sequence[UserTuningStatsResponse]:
         query = text("""
                 SELECT
+                    t.id AS tuning_id,
                     t.name AS tuning_name,
                     COUNT(s.id) AS songs,
-                    ROUND(
-                        (COUNT(s.id) * 100.0) / NULLIF(SUM(COUNT(s.id)) OVER (), 0)
-                    )::int AS percent
+                    CAST(
+                        ROUND(
+                            (COUNT(s.id) * 100.0) / NULLIF(SUM(COUNT(s.id)) OVER (), 0)
+                        ) AS INTEGER
+                    ) AS percent
                 FROM user_songs us
                 JOIN songs s ON s.id = us.song_id
                 JOIN tunings t ON t.id = s.tuning_id
                 WHERE us.user_id = :user_id
                 GROUP BY t.id, t.name
-                ORDER BY songs DESC
+                ORDER BY songs DESC, t.name ASC
                 """)
         raw_results = (
             session.connection().execute(query, {"user_id": user_id}).mappings().all()

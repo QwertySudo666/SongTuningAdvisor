@@ -5,6 +5,7 @@ from errors.forbidden_error import ForbiddenError
 from errors.invalid_credentials_error import InvalidCredentialsError
 from errors.not_found_error import NotFoundError
 from errors.tuning_already_exists_error import TuningAlreadyExistsError
+from errors.unsupported_string_count_error import UnsupportedStringCountError
 from errors.user_already_exists_error import UserAlreadyExistsError
 
 
@@ -62,6 +63,18 @@ def register_error_handlers(app: FastAPI) -> None:
             status_code=403,
             content={
                 "error": "FORBIDDEN",
+                "detail": exc.detail,
+            },
+        )
+
+    @app.exception_handler(UnsupportedStringCountError)
+    async def unsupported_string_count_handler(
+        request: Request, exc: UnsupportedStringCountError
+    ):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": "UNPROCESSABLE_ENTITY",
                 "detail": exc.detail,
             },
         )

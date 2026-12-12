@@ -16,6 +16,7 @@ from repositories.song_repository import SongRepository
 from repositories.tuning_repository import TuningRepository
 from repositories.user_repository import UserRepository
 from services.auth_service import AuthService
+from services.recommendation_service import RecommendationService
 from services.song_service import SongService
 from services.tuning_service import TuningService
 
@@ -58,6 +59,15 @@ def song_service(session: MagicMock, song_repository: MagicMock) -> SongService:
 @pytest.fixture
 def tuning_service(session: MagicMock, tuning_repository: MagicMock) -> TuningService:
     return TuningService(session=session, tuning_repository=tuning_repository)
+
+
+@pytest.fixture
+def recommendation_service(
+    session: MagicMock, tuning_repository: MagicMock
+) -> RecommendationService:
+    return RecommendationService(
+        session=session, tuning_repository=tuning_repository
+    )
 
 
 @pytest.fixture

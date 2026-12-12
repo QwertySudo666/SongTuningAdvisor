@@ -5,42 +5,11 @@ services and can run in every environment.
 """
 
 import pytest
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlmodel import Session, SQLModel
-
-from api.deps import get_auth_session
-from main import app
-from models import artist, song, tuning, user, user_songs, user_tuning_stat  # noqa: F401
-from repositories.db_config import get_session
 
 pytestmark = pytest.mark.integration
 
 PASSWORD = "password123"
 TUNING_ID = "10000000-0000-4000-8000-000000000001"
-
-
-@pytest.fixture
-def client(tmp_path):
-    engine = create_engine(
-        f"sqlite:///{tmp_path / 'test.db'}",
-        connect_args={"check_same_thread": False},
-    )
-    SQLModel.metadata.create_all(engine)
-
-    def override_session():
-        with Session(engine) as session:
-            yield session
-
-    app.dependency_overrides[get_session] = override_session
-    app.dependency_overrides[get_auth_session] = override_session
-
-    with TestClient(app) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-    SQLModel.metadata.drop_all(engine)
-    engine.dispose()
 
 
 def register(client, email: str, name: str | None = None):
