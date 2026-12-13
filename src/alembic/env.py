@@ -1,12 +1,13 @@
 from logging.config import fileConfig
 
-from sqlalchemy import engine_from_config
+from sqlalchemy import create_engine
 from sqlalchemy import pool
 from sqlmodel import SQLModel
 from models import user, artist, song, tuning, user_tuning_stat, user_songs
 
 from alembic import context
 
+from core.config import get_settings
 from models.song import Song
 
 # this is the Alembic Config object, which provides
@@ -23,7 +24,6 @@ if config.config_file_name is not None:
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
 # target_metadata = None
-print("REGISTERED TABLES:", list(SQLModel.metadata.tables.keys()))
 target_metadata = SQLModel.metadata
 
 
@@ -44,10 +44,11 @@ def run_migrations_offline() -> None:
     Calls to context.execute() here emit the given string to the
     script output.
 
+    The URL is only used to pick the SQL dialect: no connection is made and
+    the statements are written to stdout (``alembic upgrade head --sql``).
     """
-    url = config.get_main_option("sqlalchemy.url")
     context.configure(
-        url=url,
+        url=get_settings().database_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
@@ -64,9 +65,8 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
-        prefix="sqlalchemy.",
+    connectable = create_engine(
+        get_settings().database_url(),
         poolclass=pool.NullPool,
     )
 
