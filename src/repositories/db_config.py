@@ -6,7 +6,7 @@ from sqlmodel import Session, SQLModel
 
 from core.config import settings
 
-engine = create_engine(settings.database_url)
+engine = create_engine(settings.database_url())
 
 
 def get_session():
